@@ -249,6 +249,79 @@ Use `bash -c`, not `bash -lc` — the login profile drops `/usr/local/cargo/bin`
 Install ffmpeg in the container (`apt-get install -y ffmpeg`) to exercise the
 real-binary tests; without it they skip.
 
+Where a toolchain is available:
+
+```
+cargo test
+cargo test --test architecture   # architecture guards only
+cargo clippy --all-targets --all-features -- -D warnings
+```
+
+The Dockerfile's stub layer also runs `cargo test --release --locked --no-run`
+(caches archunit), touches every `src/**/*.rs` after the COPY (COPY keeps old
+mtimes; without the touch cargo ships the stub), and runs
+`cargo test --release --locked --test architecture` after the real build.
+
+## Architecture guards
+
+**Archetype: data service, MEDIA variant.** It owns the video metadata
+(Postgres via sqlx when `videoMetadata.storage` is `"db"`, schema in
+`migrations/` applied at startup with `sqlx::migrate!`; JSON files when it is
+`"file"`) and presents REST operations on videos. As a media service it also
+moves bytes: one named fetch module, named AWS modules (S3 storage,
+MediaConvert transcoder) and named process modules (ffmpeg, ffprobe). No
+sessions, no user identity (API-key auth only), no GraphQL. Controllers and MCP
+servers enforce different rules; see the `hs-rust-archunit` skill.
+
+`tests/architecture.rs` uses ArchUnitRust (`archunit` dev-dependency). The
+Dockerfile runs it, so a violation fails the image build. It enforces:
+
+- **Layers:** `routes/**` (actix-web REST) and `services/sweeper.rs` (the
+  transcode sweep job) → `helpers/**` (media pipeline: transcode, playback) →
+  `state.rs` → `services/*` adapters (s3, mediaconvert, downloader, ffmpeg,
+  ffprobe, cloudfront) → `models/**`/`traced.rs`/`config.rs`; `models/**`
+  (entities: `VideoBackend` + db/file impls, `VideoDescriptor`,
+  `PlaybackStatus`) depends on nothing. `config.rs` is a leaf of typed sections
+  injected via constructors/`AppState`. `main.rs` is the composition root and
+  sits outside every layer. No cycles.
+- **Crate confinement:** sqlx only in `models/**` and `main.rs`; routes hold no
+  SQL text. actix-web only in `routes/**` and `main.rs`; actix-multipart only in
+  `routes/**`. MEDIA variant: reqwest only in `services/downloader.rs` (the fetch
+  module); `aws_sdk_s3` only in `services/s3.rs`, `aws_sdk_mediaconvert` only in
+  `services/mediaconvert.rs` (AWS credential/config crates only in those two);
+  process spawning only in `services/{ffmpeg,ffprobe}.rs`. hs_utils only in
+  `main.rs`, `config.rs`, `traced.rs` and the fetch module. No tokio in routes.
+  Banned: axum, async-graphql, rmcp, session/identity (Kratos/Hydra, session
+  stores, JWT), other DB/cache crates.
+- **12-factor:** env access only in `config.rs`/`main.rs`. No hard-coded URLs in
+  routes/models/services/helpers. No shared mutable statics. Only `main.rs`
+  binds a port (`hs_utils::server::run`, actix's graceful SIGTERM drain) and
+  the OTel guard is flushed under a deadline by `flush_otel`. No `println!`
+  outside `main.rs`. No file-logging crates. Filesystem: writes only in the
+  MEDIA scratch files (per-request temp files: `routes/video.rs`,
+  `helpers/transcode.rs`, `services/{downloader,ffmpeg}.rs`) and the legacy file
+  metadata backend; reads additionally in `config.rs`, `services/s3.rs` (uploads
+  a scratch file), `services/ffprobe.rs` (MP4 box headers) and
+  `services/cloudfront.rs` (`privateKeyFile`).
+- **Exception (HIK-757 follow-up):** `models/video_file.rs`, the
+  `videoMetadata.storage: "file"` backend, keeps metadata as JSON files on a
+  volume (stateful, factor VI). Kept because the option is part of the drop-in
+  contract; production runs `storage: "db"`.
+- **Observability contract:** `hs_utils::otel::init` at startup; every request
+  is a server span (`.wrap(hs_utils::otel::actix_trace())`); outbound fetches
+  use `.send_traced_opaque()`; every AWS SDK `.send()` is
+  `.traced(crate::traced::s3(..) / mediaconvert(..))` (a `client_span`); every
+  entity operation is a `db.video.<op>` span (`db.system.name` `postgresql` /
+  `filesystem`); the media pipeline entry points are named spans
+  (`video.process`, `video.prepare_original`, `video.submit_jobs`,
+  `video.reconcile_job`, `video.ingest_from_url`, `video.ffmpeg.remux_faststart`,
+  `video.ffprobe.probe`, `video.probe.mp4_faststart`,
+  `transcode_sweep.run_once` / `.submit` / `.reconcile`); each spawned task is
+  `.instrument`ed or `.in_current_span()`; `config.json` declares `otel.serviceName`.
+
+If a change trips a guard, fix the design rather than the test. Loosen a rule only
+as a deliberate, reviewed decision.
+
 ---
 
 ## Adding a rendition

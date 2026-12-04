@@ -37,6 +37,7 @@ impl FfmpegService {
     /// Stream-copy `source` into a faststart MP4.
     ///
     /// Returns the path of an output temp file the caller owns and must delete.
+    #[tracing::instrument(skip_all, name = "video.ffmpeg.remux_faststart")]
     pub async fn remux_faststart(&self, source: &Path) -> Result<PathBuf> {
         let tmp = TempBuilder::new()
             .suffix(".mp4")

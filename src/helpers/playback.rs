@@ -24,7 +24,6 @@
 //! client that is told `pending` shows a spinner and polls, whereas a client handed
 //! a URL to an unplayable file has no way to tell "broken" from "not finished".
 
-use serde::Serialize;
 use tracing::debug;
 
 use crate::config::AppConfig;
@@ -84,21 +83,9 @@ impl NotReady {
     }
 }
 
-/// What the client needs in order to choose between playing and waiting.
-#[derive(Debug, Clone, Serialize)]
-pub struct PlaybackStatus {
-    /// `ready` or `pending`.
-    pub state: String,
-    /// Everything playable right now, best first — rendition names plus the
-    /// reserved `original` / `source` rungs when they qualify.
-    pub ready: Vec<String>,
-    /// Configured renditions that have not landed yet.
-    pub pending: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<String>,
-    #[serde(rename = "percentComplete", skip_serializing_if = "Option::is_none")]
-    pub percent_complete: Option<i32>,
-}
+/// The playback status is part of the entity's response shape, so it lives with
+/// the entity (models never depend on helpers); re-exported here for callers.
+pub use crate::models::video::PlaybackStatus;
 
 /// Extensions whose container a browser will attempt, used only when no probe was
 /// stored.

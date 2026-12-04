@@ -207,7 +207,23 @@ pub struct VideoDescriptor {
     pub record: VideoRecord,
     #[serde(rename = "originalFileUrl", skip_serializing_if = "Option::is_none")]
     pub original_file_url: Option<String>,
-    pub playback: crate::helpers::playback::PlaybackStatus,
+    pub playback: PlaybackStatus,
+}
+
+/// What the client needs in order to choose between playing and waiting.
+#[derive(Debug, Clone, Serialize)]
+pub struct PlaybackStatus {
+    /// `ready` or `pending`.
+    pub state: String,
+    /// Everything playable right now, best first — rendition names plus the
+    /// reserved `original` / `source` rungs when they qualify.
+    pub ready: Vec<String>,
+    /// Configured renditions that have not landed yet.
+    pub pending: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(rename = "percentComplete", skip_serializing_if = "Option::is_none")]
+    pub percent_complete: Option<i32>,
 }
 
 /// One category's expected rendition count, for the sweep's incompleteness test.

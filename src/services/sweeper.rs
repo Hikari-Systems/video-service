@@ -35,7 +35,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{Duration as ChronoDuration, Utc};
-use tracing::{debug, error, info, warn};
+use tracing::{debug, error, info, warn, Instrument};
 
 use crate::config::TranscodeConfig;
 use crate::helpers::transcode::{missing_renditions, reconcile_job, submit_jobs};
@@ -64,7 +64,7 @@ pub fn spawn(state: Arc<AppState>) {
         cfg.poll_seconds
     );
 
-    tokio::spawn(async move {
+    let sweep = async move {
         // Offset the first pass so a whole fleet restarting together does not wake
         // into the same database at once.
         tokio::time::sleep(interval).await;
@@ -75,7 +75,11 @@ pub fn spawn(state: Arc<AppState>) {
             }
             tokio::time::sleep(interval).await;
         }
-    });
+    };
+    // Carry the spawning context, not a new span: the loop runs for the
+    // process's life, so a span around it would never close. Each pass's
+    // submit/reconcile batches are their own spans.
+    tokio::spawn(sweep.in_current_span());
 }
 
 /// Run a single pass and return, for the `video-service transcode-sweep [n]`
@@ -86,6 +90,7 @@ pub fn spawn(state: Arc<AppState>) {
 /// whether an operator (or an external scheduler) may ask for one pass now. Gating
 /// it would make the obvious "turn the loop off and drive it from cron" setup
 /// impossible.
+#[tracing::instrument(skip_all, name = "transcode_sweep.run_once")]
 pub async fn run_once(state: &AppState, batch: Option<u32>) -> anyhow::Result<()> {
     if state.config.video_metadata.storage.trim() != "db" {
         anyhow::bail!(

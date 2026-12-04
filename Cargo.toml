@@ -44,3 +44,6 @@ opt-level     = "s"
 strip         = true
 codegen-units = 1
 lto           = true
+
+[dev-dependencies]
+archunit = "0.0.4"

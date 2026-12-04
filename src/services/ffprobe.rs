@@ -94,6 +94,7 @@ impl FfprobeService {
     /// still gets stored, and the playback chain falls back to the file extension
     /// with `verified: false`. Refusing the upload because the probe failed would
     /// turn a missing binary into data loss.
+    #[tracing::instrument(skip_all, name = "video.ffprobe.probe")]
     pub async fn probe(&self, path: &Path) -> Result<SourceProbe> {
         let args = [
             "-v", "quiet",
@@ -220,6 +221,7 @@ async fn is_faststart(path: &Path, container: &str) -> bool {
 /// `[u32 size][4-byte type]` headers, with two escapes — size 1 means a 64-bit
 /// length follows the type, and size 0 means the box runs to end of file — so
 /// finding which of the two boxes comes first is a handful of seeks.
+#[tracing::instrument(skip_all, name = "video.probe.mp4_faststart")]
 pub(crate) async fn mp4_faststart(path: &Path) -> Result<bool> {
     let mut file = tokio::fs::File::open(path)
         .await

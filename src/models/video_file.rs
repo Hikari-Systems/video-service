@@ -31,6 +31,7 @@ impl FileBackend {
 
 #[async_trait]
 impl VideoBackend for FileBackend {
+    #[tracing::instrument(skip_all, name = "db.video.get", fields(db.system.name = "filesystem"))]
     async fn get(&self, id: &str) -> Result<Option<VideoRecord>> {
         let path = self.path_for(id);
         match fs::read_to_string(&path).await {
@@ -49,6 +50,7 @@ impl VideoBackend for FileBackend {
 
     /// Read-modify-write, which is only safe because this backend is single-node by
     /// construction — the sweep does not run on it at all.
+    #[tracing::instrument(skip_all, name = "db.video.append_jobs", fields(db.system.name = "filesystem"))]
     async fn append_jobs(
         &self,
         id: Uuid,
@@ -68,6 +70,7 @@ impl VideoBackend for FileBackend {
         self.upsert(record).await
     }
 
+    #[tracing::instrument(skip_all, name = "db.video.upsert", fields(db.system.name = "filesystem"))]
     async fn upsert(&self, video: VideoRecord) -> Result<VideoRecord> {
         let record = VideoRecord {
             id: Some(video.id.unwrap_or_else(Uuid::new_v4)),

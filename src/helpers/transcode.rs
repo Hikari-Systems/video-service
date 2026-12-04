@@ -179,6 +179,7 @@ fn category_of(record: &VideoRecord) -> String {
 // is compared against that one, and a struct here for the sake of an arity lint
 // would break that correspondence for no reader's benefit.
 #[allow(clippy::too_many_arguments)]
+#[tracing::instrument(skip_all, name = "video.process")]
 pub async fn process_video(
     local_source_path: &Path,
     source_extension: &str,
@@ -306,6 +307,7 @@ fn mime_for_container(container: &str) -> Option<&'static str> {
 /// * **Wrong codecs** — nothing local can help. Return `None`; the viewer waits for
 ///   MediaConvert, and the playback chain says so rather than handing over a file
 ///   that will not play.
+#[tracing::instrument(skip_all, name = "video.prepare_original")]
 async fn prepare_original(
     local_source_path: &Path,
     category: &str,
@@ -359,6 +361,7 @@ async fn prepare_original(
 /// outputs are released together: putting the cheap rendition in with the expensive
 /// one would make the viewer wait for both. The proxy job goes in at a higher queue
 /// priority so it also *starts* first.
+#[tracing::instrument(skip_all, name = "video.submit_jobs")]
 pub async fn submit_jobs(
     mut record: VideoRecord,
     wanted: &[String],
@@ -453,6 +456,7 @@ pub async fn submit_jobs(
 /// from the job, so this is the check that the computation was right — a rendition
 /// recorded but absent would be a signed URL to a 404, which is the one failure the
 /// playback chain cannot detect or fall back from.
+#[tracing::instrument(skip_all, name = "video.reconcile_job")]
 pub async fn reconcile_job(
     record: &mut VideoRecord,
     job_state: &JobState,
@@ -529,6 +533,7 @@ pub fn missing_renditions(record: &VideoRecord, state: &AppState) -> Vec<String>
 }
 
 /// Pull a video in from a URL, then run it through [`process_video`].
+#[tracing::instrument(skip_all, name = "video.ingest_from_url")]
 pub async fn ingest_from_url(
     record: VideoRecord,
     selection: &RenditionSelection,
