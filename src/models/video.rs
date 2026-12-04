@@ -24,8 +24,12 @@ pub struct Rendition {
     pub height: Option<i32>,
 }
 
-fn default_mime() -> String { "video/mp4".to_string() }
-fn default_kind() -> String { "progressive".to_string() }
+fn default_mime() -> String {
+    "video/mp4".to_string()
+}
+fn default_kind() -> String {
+    "progressive".to_string()
+}
 
 impl Rendition {
     pub fn is_hls(&self) -> bool {
@@ -153,7 +157,10 @@ pub struct VideoRecord {
     pub probe: Option<SourceProbe>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jobs: Vec<TranscodeJob>,
-    #[serde(rename = "avoidTranscodeUntil", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "avoidTranscodeUntil",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub avoid_transcode_until: Option<DateTime<Utc>>,
     #[serde(rename = "createdAt", skip_serializing_if = "Option::is_none")]
     pub created_at: Option<DateTime<Utc>>,
@@ -327,7 +334,10 @@ mod tests {
         // A re-run of the proxy replaces it in place rather than duplicating it.
         rec.merge_rendition(rendition("proxy", "clip-1-proxy-v2.mp4"));
         assert_eq!(rec.renditions().len(), 2);
-        assert_eq!(rec.rendition("proxy").unwrap().s3_path, "clip-1-proxy-v2.mp4");
+        assert_eq!(
+            rec.rendition("proxy").unwrap().s3_path,
+            "clip-1-proxy-v2.mp4"
+        );
     }
 
     /// Decodable but tail-indexed is the trap this whole probe exists for: it is
@@ -341,7 +351,10 @@ mod tests {
         };
         assert!(!probe.directly_servable());
 
-        let fixed = SourceProbe { faststart: true, ..probe };
+        let fixed = SourceProbe {
+            faststart: true,
+            ..probe
+        };
         assert!(fixed.directly_servable());
     }
 
@@ -389,7 +402,10 @@ mod tests {
             error: None,
         };
         rec.merge_job(base.clone());
-        rec.merge_job(TranscodeJob { status: "COMPLETE".into(), ..base });
+        rec.merge_job(TranscodeJob {
+            status: "COMPLETE".into(),
+            ..base
+        });
         assert_eq!(rec.jobs.len(), 1);
         assert_eq!(rec.jobs[0].status, "COMPLETE");
         assert!(!rec.has_in_flight_job());

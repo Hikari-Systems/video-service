@@ -190,10 +190,9 @@ impl S3Service {
             // the last one is rejected by S3, so fill deliberately rather than
             // trusting one call.
             while filled < PART_SIZE {
-                let n = file
-                    .read(&mut buf[filled..])
-                    .await
-                    .with_context(|| format!("Failed reading {:?} for part {}", from, part_number))?;
+                let n = file.read(&mut buf[filled..]).await.with_context(|| {
+                    format!("Failed reading {:?} for part {}", from, part_number)
+                })?;
                 if n == 0 {
                     break;
                 }

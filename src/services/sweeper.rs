@@ -138,7 +138,10 @@ async fn reconcile_pass(state: &AppState, batch: u32) -> anyhow::Result<usize> {
         debug!("transcode sweep: no jobs in flight");
         return Ok(0);
     }
-    info!("transcode sweep: polling {} video(s) with jobs in flight", claimed.len());
+    info!(
+        "transcode sweep: polling {} video(s) with jobs in flight",
+        claimed.len()
+    );
     Ok(reconcile_claimed(state, claimed).await)
 }
 
@@ -157,11 +160,14 @@ async fn reconcile_claimed(state: &AppState, claimed: Vec<VideoRecord>) -> usize
         for job_id in in_flight {
             match state.mediaconvert.job_state(&job_id).await {
                 Ok(job_state) => {
-                    let running = job_state.status == "SUBMITTED" || job_state.status == "PROGRESSING";
+                    let running =
+                        job_state.status == "SUBMITTED" || job_state.status == "PROGRESSING";
                     still_running |= running;
                     match reconcile_job(&mut video, &job_state, state).await {
                         Ok(wrote) => changed |= wrote || !running,
-                        Err(e) => warn!("transcode sweep: {id} could not reconcile {job_id}: {e:#}"),
+                        Err(e) => {
+                            warn!("transcode sweep: {id} could not reconcile {job_id}: {e:#}")
+                        }
                     }
                 }
                 Err(e) => {
@@ -220,7 +226,10 @@ async fn submit_pass(state: &AppState, batch: u32) -> anyhow::Result<usize> {
         debug!("transcode sweep: nothing to submit");
         return Ok(0);
     }
-    info!("transcode sweep: claimed {} video(s) to submit", claimed.len());
+    info!(
+        "transcode sweep: claimed {} video(s) to submit",
+        claimed.len()
+    );
     Ok(submit_claimed(state, claimed).await)
 }
 
@@ -249,7 +258,9 @@ async fn submit_claimed(state: &AppState, claimed: Vec<VideoRecord>) -> usize {
         // lease alone, where it doubles as the retry backoff.
         match submit_jobs(video, &missing, state).await {
             Ok(_) => submitted += 1,
-            Err(e) => error!("transcode sweep: {id} submission failed, will retry after lease: {e:#}"),
+            Err(e) => {
+                error!("transcode sweep: {id} submission failed, will retry after lease: {e:#}")
+            }
         }
     }
     submitted
@@ -273,7 +284,9 @@ fn expected_renditions(transcode: &TranscodeConfig) -> (Vec<ExpectedRenditions>,
         .keys()
         .map(|category| ExpectedRenditions {
             category: category.to_lowercase(),
-            count: transcode.rendition_keys_for_category(&category.to_lowercase()).len() as i32,
+            count: transcode
+                .rendition_keys_for_category(&category.to_lowercase())
+                .len() as i32,
         })
         .collect();
     let default_expected = transcode.rendition_keys_for_category("").len() as i32;
@@ -287,7 +300,10 @@ mod tests {
     fn transcode_config(keys: &str, sets: &[(&str, &str)]) -> TranscodeConfig {
         TranscodeConfig {
             rendition_keys: keys.to_string(),
-            rendition_sets: sets.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+            rendition_sets: sets
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
             ..Default::default()
         }
     }

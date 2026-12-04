@@ -83,8 +83,8 @@ async fn run() -> Result<()> {
         }
     };
 
-    let cf_service =
-        CloudfrontService::new(&cfg.cloudfront).context("Failed to initialise CloudFront service")?;
+    let cf_service = CloudfrontService::new(&cfg.cloudfront)
+        .context("Failed to initialise CloudFront service")?;
 
     info!("S3 bucket: {}", cfg.s3.bucket_name);
     // Worth stating at startup: an unsigned distribution serves every object to
@@ -92,8 +92,16 @@ async fn run() -> Result<()> {
     // someone checks a URL by hand.
     info!(
         "CloudFront: {} ({})",
-        if cf_service.is_signing() { "signing URLs" } else { "NOT signing — URLs are public" },
-        if cfg.cloudfront.url.is_empty() { "no url configured" } else { &cfg.cloudfront.url }
+        if cf_service.is_signing() {
+            "signing URLs"
+        } else {
+            "NOT signing — URLs are public"
+        },
+        if cfg.cloudfront.url.is_empty() {
+            "no url configured"
+        } else {
+            &cfg.cloudfront.url
+        }
     );
 
     let app_state = web::Data::new(AppState {

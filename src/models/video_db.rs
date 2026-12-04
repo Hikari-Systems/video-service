@@ -39,7 +39,9 @@ struct VideoRow {
 
 fn row_to_record(row: VideoRow) -> Result<VideoRecord> {
     let rendition_files: Option<Vec<Rendition>> = match row.rendition_files {
-        Some(v) => Some(serde_json::from_value(v).context("Failed to deserialise rendition_files")?),
+        Some(v) => {
+            Some(serde_json::from_value(v).context("Failed to deserialise rendition_files")?)
+        }
         None => None,
     };
     let probe: Option<SourceProbe> = match row.probe {
@@ -144,7 +146,11 @@ impl VideoBackend for DbBackend {
     /// Ordered by `avoid_transcode_until` rather than `created_at`: what matters is
     /// which row has gone longest without a look, not which video is oldest.
     #[tracing::instrument(skip_all, level = "debug", name = "db.video.claim_for_reconcile", fields(db.system.name = "postgresql"))]
-    async fn claim_for_reconcile(&self, limit: i64, lease_seconds: i64) -> Result<Vec<VideoRecord>> {
+    async fn claim_for_reconcile(
+        &self,
+        limit: i64,
+        lease_seconds: i64,
+    ) -> Result<Vec<VideoRecord>> {
         let sql = format!(
             r#"
             UPDATE video SET avoid_transcode_until = now() + make_interval(secs => $1)
@@ -238,7 +244,9 @@ impl VideoBackend for DbBackend {
     async fn upsert(&self, video: VideoRecord) -> Result<VideoRecord> {
         let id = video.id.unwrap_or_else(Uuid::new_v4);
         let renditions: Option<Value> = match &video.rendition_files {
-            Some(v) => Some(serde_json::to_value(v).context("Failed to serialise rendition_files")?),
+            Some(v) => {
+                Some(serde_json::to_value(v).context("Failed to serialise rendition_files")?)
+            }
             None => None,
         };
         let probe: Option<Value> = match &video.probe {

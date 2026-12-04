@@ -97,8 +97,10 @@ impl FfprobeService {
     #[tracing::instrument(skip_all, name = "video.ffprobe.probe")]
     pub async fn probe(&self, path: &Path) -> Result<SourceProbe> {
         let args = [
-            "-v", "quiet",
-            "-print_format", "json",
+            "-v",
+            "quiet",
+            "-print_format",
+            "json",
             "-show_format",
             "-show_streams",
         ];
@@ -106,10 +108,7 @@ impl FfprobeService {
         debug!("ffprobe: {} {:?} {:?}", self.bin, args, path);
         let output = timeout(
             Duration::from_secs(self.timeout_seconds.max(1) as u64),
-            Command::new(&self.bin)
-                .args(args)
-                .arg(path)
-                .output(),
+            Command::new(&self.bin).args(args).arg(path).output(),
         )
         .await
         .with_context(|| format!("ffprobe timed out after {}s", self.timeout_seconds))?
@@ -312,7 +311,10 @@ mod tests {
 
     #[test]
     fn a_non_isobmff_container_keeps_its_own_name() {
-        assert_eq!(container_name(&format("matroska,webm", None), Path::new("x.webm")), "matroska");
+        assert_eq!(
+            container_name(&format("matroska,webm", None), Path::new("x.webm")),
+            "matroska"
+        );
     }
 
     /// Build a minimal MP4 box sequence and check which of moov/mdat is found first.
@@ -386,18 +388,26 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
 
         // Two files from the same source, differing only in the flag under test.
-        for (name, faststart, expected) in
-            [("tail.mp4", false, false), ("front.mp4", true, true)]
-        {
+        for (name, faststart, expected) in [("tail.mp4", false, false), ("front.mp4", true, true)] {
             let out = dir.path().join(name);
             let mut cmd = tokio::process::Command::new(&ffmpeg);
-            cmd.args(["-y", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=15:duration=1"])
-                .args(["-c:v", "libx264", "-pix_fmt", "yuv420p"]);
+            cmd.args([
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=size=160x120:rate=15:duration=1",
+            ])
+            .args(["-c:v", "libx264", "-pix_fmt", "yuv420p"]);
             if faststart {
                 cmd.args(["-movflags", "+faststart"]);
             }
             let status = cmd.arg(&out).output().await.unwrap();
-            assert!(status.status.success(), "ffmpeg failed: {}", String::from_utf8_lossy(&status.stderr));
+            assert!(
+                status.status.success(),
+                "ffmpeg failed: {}",
+                String::from_utf8_lossy(&status.stderr)
+            );
 
             assert_eq!(
                 mp4_faststart(&out).await.unwrap(),
@@ -419,14 +429,37 @@ mod tests {
         let out = dir.path().join("clip.mov");
 
         let made = tokio::process::Command::new(&ffmpeg)
-            .args(["-y", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=15:duration=1"])
-            .args(["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"])
-            .args(["-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"])
+            .args([
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=size=160x120:rate=15:duration=1",
+            ])
+            .args([
+                "-f",
+                "lavfi",
+                "-i",
+                "anullsrc=channel_layout=stereo:sample_rate=48000",
+            ])
+            .args([
+                "-shortest",
+                "-c:v",
+                "libx264",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+            ])
             .arg(&out)
             .output()
             .await
             .unwrap();
-        assert!(made.status.success(), "ffmpeg failed: {}", String::from_utf8_lossy(&made.stderr));
+        assert!(
+            made.status.success(),
+            "ffmpeg failed: {}",
+            String::from_utf8_lossy(&made.stderr)
+        );
 
         let svc = FfprobeService {
             bin: ffprobe.to_string_lossy().into_owned(),

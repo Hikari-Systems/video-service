@@ -118,7 +118,10 @@ mod tests {
         // A quality flag here would mean someone had turned a byte copy into a
         // transcode, which is exactly the cost this avoids.
         for forbidden in ["-crf", "-b:v", "libx264", "-preset"] {
-            assert!(!joined.contains(forbidden), "remux must not encode: {forbidden}");
+            assert!(
+                !joined.contains(forbidden),
+                "remux must not encode: {forbidden}"
+            );
         }
     }
 
@@ -127,7 +130,10 @@ mod tests {
     #[test]
     fn the_audio_map_is_optional() {
         let args = remux_args(Path::new("/in.mov"), Path::new("/out.mp4"));
-        assert!(args.iter().any(|a| a == "0:a:0?"), "audio map must be optional");
+        assert!(
+            args.iter().any(|a| a == "0:a:0?"),
+            "audio map must be optional"
+        );
     }
 
     /// The claim the fallback chain rests on, checked against the real binary: a
@@ -145,15 +151,27 @@ mod tests {
         // A QuickTime MOV with its index at the tail — the shape a phone or camera
         // hands over, and the one that looks like a hang rather than an error.
         let made = tokio::process::Command::new(&ffmpeg)
-            .args(["-y", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=15:duration=1"])
+            .args([
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=size=160x120:rate=15:duration=1",
+            ])
             .args(["-c:v", "libx264", "-pix_fmt", "yuv420p"])
             .arg(&source)
             .output()
             .await
             .unwrap();
-        assert!(made.status.success(), "ffmpeg failed: {}", String::from_utf8_lossy(&made.stderr));
         assert!(
-            !crate::services::ffprobe::mp4_faststart(&source).await.unwrap(),
+            made.status.success(),
+            "ffmpeg failed: {}",
+            String::from_utf8_lossy(&made.stderr)
+        );
+        assert!(
+            !crate::services::ffprobe::mp4_faststart(&source)
+                .await
+                .unwrap(),
             "premise: the source must start out tail-indexed"
         );
 

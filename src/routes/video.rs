@@ -22,14 +22,23 @@ const UPLOAD_FIELDS: [&str; 2] = ["video", "file"];
 pub fn configure(cfg: &mut web::ServiceConfig) {
     // The literal-prefixed and deeper routes come first, so the `{id}` and
     // `{category}` wildcards cannot swallow them.
-    cfg.route("/api/video/{id}/transcode", web::post().to(transcode_handler))
-        .route("/api/video/{category}/url", web::post().to(ingest_url))
-        .route("/api/video/{id}/status", web::get().to(get_status))
-        .route("/api/video/{id}/cookies/{rendition}", web::get().to(get_cookies))
-        .route("/api/video/r/{id}/{rendition}", web::get().to(get_redirect))
-        .route("/api/video/s/{id}/{rendition}", web::get().to(get_signed_url))
-        .route("/api/video/{id}", web::get().to(get_video))
-        .route("/api/video/{category}", web::post().to(upload_video));
+    cfg.route(
+        "/api/video/{id}/transcode",
+        web::post().to(transcode_handler),
+    )
+    .route("/api/video/{category}/url", web::post().to(ingest_url))
+    .route("/api/video/{id}/status", web::get().to(get_status))
+    .route(
+        "/api/video/{id}/cookies/{rendition}",
+        web::get().to(get_cookies),
+    )
+    .route("/api/video/r/{id}/{rendition}", web::get().to(get_redirect))
+    .route(
+        "/api/video/s/{id}/{rendition}",
+        web::get().to(get_signed_url),
+    )
+    .route("/api/video/{id}", web::get().to(get_video))
+    .route("/api/video/{category}", web::post().to(upload_video));
 }
 
 /// How long a client should wait before asking again about a pending video.
@@ -175,8 +184,10 @@ async fn get_cookies(
         return HttpResponse::NotFound().body(format!("Rendition not ready: {}", rendition));
     };
     if !r.is_hls() {
-        return HttpResponse::BadRequest()
-            .body(format!("Rendition {} is not HLS; use the signed URL instead", rendition));
+        return HttpResponse::BadRequest().body(format!(
+            "Rendition {} is not HLS; use the signed URL instead",
+            rendition
+        ));
     }
 
     let prefix = match r.s3_path.rfind('.') {
@@ -518,14 +529,28 @@ async fn upload_video(
 
     let Some((tmp_file, content_type, ext)) = found_file else {
         error!("No video file supplied");
-        return HttpResponse::BadRequest()
-            .body(format!("No video file supplied (expected a field named {UPLOAD_FIELDS:?})"));
+        return HttpResponse::BadRequest().body(format!(
+            "No video file supplied (expected a field named {UPLOAD_FIELDS:?})"
+        ));
     };
 
     let tmp_path = tmp_file.path().to_path_buf();
-    debug!("Video uploaded: path={:?} mime={} selection={:?}", tmp_path, content_type, selection);
+    debug!(
+        "Video uploaded: path={:?} mime={} selection={:?}",
+        tmp_path, content_type, selection
+    );
 
-    match process_video(&tmp_path, &ext, &content_type, &category, None, &selection, None, &state).await
+    match process_video(
+        &tmp_path,
+        &ext,
+        &content_type,
+        &category,
+        None,
+        &selection,
+        None,
+        &state,
+    )
+    .await
     {
         Ok(record) => {
             let status = playback::status(&record, &state.config);

@@ -103,7 +103,9 @@ pub use crate::models::video::PlaybackStatus;
 /// probed path had already decided against.
 fn playable_by_extension(path: &str) -> bool {
     let lower = path.to_ascii_lowercase();
-    [".mp4", ".m4v", ".webm"].iter().any(|ext| lower.ends_with(ext))
+    [".mp4", ".m4v", ".webm"]
+        .iter()
+        .any(|ext| lower.ends_with(ext))
 }
 
 /// The prefix an HLS rendition's segments share with its manifest.
@@ -117,7 +119,11 @@ fn hls_prefix(s3_path: &str) -> String {
     }
 }
 
-fn playable_from_rendition(r: &Rendition, exact: bool, cf: &CloudfrontService) -> anyhow::Result<Playable> {
+fn playable_from_rendition(
+    r: &Rendition,
+    exact: bool,
+    cf: &CloudfrontService,
+) -> anyhow::Result<Playable> {
     Ok(Playable {
         url: cf.get_signed_url(&r.s3_path)?,
         rendition: r.name.clone(),
@@ -168,7 +174,10 @@ pub fn resolve(
             continue;
         }
         if let Some(r) = video.rendition(&key) {
-            debug!("playback {:?}: {requested} not ready, falling back to {key}", video.id);
+            debug!(
+                "playback {:?}: {requested} not ready, falling back to {key}",
+                video.id
+            );
             return Ok(Ok(playable_from_rendition(r, false, cf)?));
         }
     }
@@ -176,7 +185,10 @@ pub fn resolve(
     // 3. The remuxed original. Its existence is the guarantee — nothing writes it
     //    unless the remux ran and succeeded.
     if let Some(path) = &video.original_s3_path {
-        debug!("playback {:?}: falling back to the playable original", video.id);
+        debug!(
+            "playback {:?}: falling back to the playable original",
+            video.id
+        );
         return Ok(Ok(Playable {
             url: cf.get_signed_url(path)?,
             rendition: ORIGINAL_KEY.to_string(),
@@ -198,7 +210,10 @@ pub fn resolve(
             None => (playable_by_extension(path), false),
         };
         if servable {
-            debug!("playback {:?}: serving the raw upload (verified={verified})", video.id);
+            debug!(
+                "playback {:?}: serving the raw upload (verified={verified})",
+                video.id
+            );
             return Ok(Ok(Playable {
                 url: cf.get_signed_url(path)?,
                 rendition: SOURCE_KEY.to_string(),
@@ -212,7 +227,10 @@ pub fn resolve(
 
     // 5. Whatever the caller gave us in the first place.
     if let Some(src) = video.source_url.as_deref().filter(|s| !s.is_empty()) {
-        debug!("playback {:?}: falling back to the caller's sourceUrl", video.id);
+        debug!(
+            "playback {:?}: falling back to the caller's sourceUrl",
+            video.id
+        );
         return Ok(Ok(Playable {
             url: src.to_string(),
             rendition: SOURCE_KEY.to_string(),
@@ -258,11 +276,12 @@ pub fn status(video: &VideoRecord, config: &AppConfig) -> PlaybackStatus {
         .collect();
     if video.original_s3_path.is_some() {
         ready.push(ORIGINAL_KEY.to_string());
-    } else if video
-        .downloaded_s3_path
-        .as_deref()
-        .is_some_and(|p| video.probe.as_ref().map_or(playable_by_extension(p), |x| x.directly_servable()))
-    {
+    } else if video.downloaded_s3_path.as_deref().is_some_and(|p| {
+        video
+            .probe
+            .as_ref()
+            .map_or(playable_by_extension(p), |x| x.directly_servable())
+    }) {
         ready.push(SOURCE_KEY.to_string());
     }
 
@@ -291,7 +310,9 @@ pub fn status(video: &VideoRecord, config: &AppConfig) -> PlaybackStatus {
             ready,
             pending,
             // Still worth saying *why* things are outstanding while something plays.
-            reason: video.has_in_flight_job().then(|| NotReady::Transcoding.as_str().to_string()),
+            reason: video
+                .has_in_flight_job()
+                .then(|| NotReady::Transcoding.as_str().to_string()),
             percent_complete: percent,
         }
     }
@@ -329,7 +350,10 @@ mod tests {
     fn rendition(name: &str, kind: &str) -> Rendition {
         Rendition {
             name: name.into(),
-            s3_path: format!("clip-1-{name}{}", if kind == "hls" { ".m3u8" } else { ".mp4" }),
+            s3_path: format!(
+                "clip-1-{name}{}",
+                if kind == "hls" { ".m3u8" } else { ".mp4" }
+            ),
             mime_type: "video/mp4".into(),
             kind: kind.into(),
             width: None,
@@ -498,7 +522,10 @@ mod tests {
     /// merely still working, and the client should be able to tell them apart.
     #[test]
     fn an_empty_record_reports_no_source() {
-        let v = VideoRecord { id: Some(uuid::Uuid::nil()), ..Default::default() };
+        let v = VideoRecord {
+            id: Some(uuid::Uuid::nil()),
+            ..Default::default()
+        };
         assert_eq!(resolve_ok(&v, "hd"), Err(NotReady::NoSource));
 
         let s = status(&v, &config());

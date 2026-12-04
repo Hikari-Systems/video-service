@@ -16,7 +16,9 @@ pub struct ServerConfig {
     pub port: u16,
 }
 
-fn default_port() -> u16 { 3000 }
+fn default_port() -> u16 {
+    3000
+}
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct LogConfig {
@@ -24,7 +26,9 @@ pub struct LogConfig {
     pub level: String,
 }
 
-fn default_log_level() -> String { "info".to_string() }
+fn default_log_level() -> String {
+    "info".to_string()
+}
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct VideoMetadataConfig {
@@ -34,8 +38,12 @@ pub struct VideoMetadataConfig {
     pub storage: String,
 }
 
-fn default_metadata_path() -> String { "/metadata".to_string() }
-fn default_storage() -> String { "file".to_string() }
+fn default_metadata_path() -> String {
+    "/metadata".to_string()
+}
+fn default_storage() -> String {
+    "file".to_string()
+}
 
 /// The local ffmpeg/ffprobe pair.
 ///
@@ -60,9 +68,15 @@ pub struct FfmpegConfig {
     pub timeout_seconds: u32,
 }
 
-fn default_ffmpeg_bin() -> String { "/usr/bin/ffmpeg".to_string() }
-fn default_ffprobe_bin() -> String { "/usr/bin/ffprobe".to_string() }
-fn default_ffmpeg_timeout() -> u32 { 300 }
+fn default_ffmpeg_bin() -> String {
+    "/usr/bin/ffmpeg".to_string()
+}
+fn default_ffprobe_bin() -> String {
+    "/usr/bin/ffprobe".to_string()
+}
+fn default_ffmpeg_timeout() -> u32 {
+    300
+}
 
 #[derive(Debug, Deserialize, Clone, Default)]
 pub struct S3Config {
@@ -93,7 +107,9 @@ impl S3Config {
     }
 }
 
-fn default_region() -> String { "us-east-1".to_string() }
+fn default_region() -> String {
+    "us-east-1".to_string()
+}
 
 #[derive(Debug, Deserialize, Clone, Default)]
 pub struct CloudfrontConfig {
@@ -117,7 +133,9 @@ pub struct CloudfrontConfig {
     pub cookie_domain: String,
 }
 
-fn default_expiry() -> i64 { 10100 }
+fn default_expiry() -> i64 {
+    10100
+}
 
 /// AWS Elemental MediaConvert — the transcoder.
 ///
@@ -141,7 +159,11 @@ pub struct MediaConvertConfig {
     pub priority: Option<i32>,
     /// Priority for the proxy job, which exists to finish first. Higher than
     /// `priority` or the split buys nothing.
-    #[serde(rename = "proxyPriority", default, deserialize_with = "deser_opt_i32_or_str")]
+    #[serde(
+        rename = "proxyPriority",
+        default,
+        deserialize_with = "deser_opt_i32_or_str"
+    )]
     pub proxy_priority: Option<i32>,
     /// Accelerated transcoding. Costs more per minute and is worth it on long
     /// inputs, where it is the difference between a wait and a very long wait.
@@ -155,7 +177,9 @@ pub struct MediaConvertConfig {
     pub status_update_interval_seconds: u32,
 }
 
-fn default_status_interval() -> u32 { 60 }
+fn default_status_interval() -> u32 {
+    60
+}
 
 impl MediaConvertConfig {
     pub fn is_configured(&self) -> bool {
@@ -164,7 +188,11 @@ impl MediaConvertConfig {
 
     pub fn region_or(&self, fallback: &str) -> String {
         let r = self.region.trim();
-        if r.is_empty() { fallback.to_string() } else { r.to_string() }
+        if r.is_empty() {
+            fallback.to_string()
+        } else {
+            r.to_string()
+        }
     }
 
     pub fn is_accelerated(&self) -> bool {
@@ -204,7 +232,9 @@ pub struct RenditionConfig {
     pub segment_seconds: Option<i32>,
 }
 
-fn default_kind() -> String { "progressive".to_string() }
+fn default_kind() -> String {
+    "progressive".to_string()
+}
 
 /// One rung of an HLS ladder, parsed from `WxH@bitrate`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -220,9 +250,13 @@ impl RenditionConfig {
     }
 
     pub fn ext(&self) -> String {
-        self.extension
-            .clone()
-            .unwrap_or_else(|| if self.is_hls() { ".m3u8".into() } else { ".mp4".into() })
+        self.extension.clone().unwrap_or_else(|| {
+            if self.is_hls() {
+                ".m3u8".into()
+            } else {
+                ".mp4".into()
+            }
+        })
     }
 
     pub fn mime(&self) -> String {
@@ -297,8 +331,12 @@ impl Default for OriginalConfig {
     }
 }
 
-fn default_original_mime() -> String { "video/mp4".to_string() }
-fn default_original_extension() -> String { ".mp4".to_string() }
+fn default_original_mime() -> String {
+    "video/mp4".to_string()
+}
+fn default_original_extension() -> String {
+    ".mp4".to_string()
+}
 
 #[derive(Debug, Deserialize, Clone, Default)]
 pub struct TranscodeConfig {
@@ -419,12 +457,24 @@ impl TranscodeSweepConfig {
     }
 }
 
-fn default_processing() -> String { "deferred".to_string() }
-fn default_sweep_interval() -> u32 { 60 }
-fn default_sweep_batch() -> u32 { 2 }
-fn default_sweep_reconcile() -> u32 { 10 }
-fn default_sweep_lease() -> u32 { 900 }
-fn default_sweep_poll() -> u32 { 30 }
+fn default_processing() -> String {
+    "deferred".to_string()
+}
+fn default_sweep_interval() -> u32 {
+    60
+}
+fn default_sweep_batch() -> u32 {
+    2
+}
+fn default_sweep_reconcile() -> u32 {
+    10
+}
+fn default_sweep_lease() -> u32 {
+    900
+}
+fn default_sweep_poll() -> u32 {
+    30
+}
 
 impl TranscodeConfig {
     /// The rendition keys configured for a category, falling back to the global list.
@@ -507,14 +557,25 @@ pub struct AppConfig {
 }
 
 impl Default for ServerConfig {
-    fn default() -> Self { Self { port: default_port() } }
+    fn default() -> Self {
+        Self {
+            port: default_port(),
+        }
+    }
 }
 impl Default for LogConfig {
-    fn default() -> Self { Self { level: default_log_level() } }
+    fn default() -> Self {
+        Self {
+            level: default_log_level(),
+        }
+    }
 }
 impl Default for VideoMetadataConfig {
     fn default() -> Self {
-        Self { parent_path: default_metadata_path(), storage: default_storage() }
+        Self {
+            parent_path: default_metadata_path(),
+            storage: default_storage(),
+        }
     }
 }
 impl Default for FfmpegConfig {
@@ -579,7 +640,10 @@ mod tests {
         assert_eq!(cfg().rendition_keys_for_category(""), ["proxy", "sd", "hd"]);
         assert_eq!(cfg().rendition_keys_for_category("clip"), ["proxy", "sd"]);
         // Unknown category falls back to the global list.
-        assert_eq!(cfg().rendition_keys_for_category("nope"), ["proxy", "sd", "hd"]);
+        assert_eq!(
+            cfg().rendition_keys_for_category("nope"),
+            ["proxy", "sd", "hd"]
+        );
     }
 
     /// Config keys keep their case; categories do not. A `renditionSets` entry with
@@ -629,8 +693,16 @@ mod tests {
         assert_eq!(
             r.rungs(),
             vec![
-                LadderRung { width: 640, height: 360, bitrate: 800_000 },
-                LadderRung { width: 1280, height: 720, bitrate: 2_500_000 },
+                LadderRung {
+                    width: 640,
+                    height: 360,
+                    bitrate: 800_000
+                },
+                LadderRung {
+                    width: 1280,
+                    height: 720,
+                    bitrate: 2_500_000
+                },
             ]
         );
         assert!(r.is_hls());
@@ -650,7 +722,11 @@ mod tests {
         };
         assert_eq!(
             r.rungs(),
-            vec![LadderRung { width: 1280, height: 720, bitrate: 3_000_000 }]
+            vec![LadderRung {
+                width: 1280,
+                height: 720,
+                bitrate: 3_000_000
+            }]
         );
     }
 }

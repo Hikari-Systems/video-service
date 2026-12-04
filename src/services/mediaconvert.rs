@@ -22,8 +22,8 @@ use aws_sdk_mediaconvert::types::{
     AudioCodecSettings, AudioDefaultSelection, AudioDescription, AudioSelector, ContainerSettings,
     ContainerType, FileGroupSettings, H264RateControlMode, H264Settings, HlsGroupSettings,
     HlsSegmentControl, Input, InputTimecodeSource, JobSettings, Mp4MoovPlacement, Mp4Settings,
-    Output, OutputGroup, OutputGroupSettings, OutputGroupType, StatusUpdateInterval,
-    VideoCodec, VideoCodecSettings, VideoDescription, VideoSelector,
+    Output, OutputGroup, OutputGroupSettings, OutputGroupType, StatusUpdateInterval, VideoCodec,
+    VideoCodecSettings, VideoDescription, VideoSelector,
 };
 use aws_sdk_mediaconvert::Client;
 use tracing::{debug, info};
@@ -228,7 +228,10 @@ impl MediaConvertService {
             "MediaConvert job {} submitted for video {} ({:?}, expedited={})",
             id, req.video_id, names, req.expedited
         );
-        Ok(SubmittedJob { id, renditions: names })
+        Ok(SubmittedJob {
+            id,
+            renditions: names,
+        })
     }
 
     /// Poll one job.
@@ -543,7 +546,13 @@ mod tests {
     #[test]
     fn a_rendition_without_dimensions_produces_no_output() {
         let groups = build_output_groups(
-            &[("broken".into(), RenditionConfig { kind: "progressive".into(), ..Default::default() })],
+            &[(
+                "broken".into(),
+                RenditionConfig {
+                    kind: "progressive".into(),
+                    ..Default::default()
+                },
+            )],
             "s3://bucket/",
             "s3://bucket/clip-1-",
         );
@@ -574,6 +583,9 @@ mod tests {
         assert_eq!(status_update_interval(60), StatusUpdateInterval::Seconds60);
         assert_eq!(status_update_interval(45), StatusUpdateInterval::Seconds60);
         assert_eq!(status_update_interval(1), StatusUpdateInterval::Seconds10);
-        assert_eq!(status_update_interval(99_999), StatusUpdateInterval::Seconds600);
+        assert_eq!(
+            status_update_interval(99_999),
+            StatusUpdateInterval::Seconds600
+        );
     }
 }

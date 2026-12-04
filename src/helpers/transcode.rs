@@ -64,15 +64,26 @@ impl RenditionSelection {
     pub fn parse(force: Option<&str>, defer: Option<&str>, default_immediate: bool) -> Self {
         let immediate = match force.map(str::trim) {
             None | Some("") => {
-                if default_immediate { Immediate::All } else { Immediate::None }
+                if default_immediate {
+                    Immediate::All
+                } else {
+                    Immediate::None
+                }
             }
             Some(v) if is_truthy(v) => Immediate::All,
             Some(v) if is_falsey(v) => {
-                if default_immediate { Immediate::All } else { Immediate::None }
+                if default_immediate {
+                    Immediate::All
+                } else {
+                    Immediate::None
+                }
             }
             Some(v) => Immediate::Only(split_keys(v)),
         };
-        Self { immediate, deferred: defer.map(split_keys).unwrap_or_default() }
+        Self {
+            immediate,
+            deferred: defer.map(split_keys).unwrap_or_default(),
+        }
     }
 
     /// Every key named in either parameter, for validation against the config.
@@ -117,20 +128,31 @@ impl RenditionSelection {
 
     /// The configured renditions this selection asks for, in category order.
     pub fn chosen(&self, rendition_keys: &[String]) -> Vec<String> {
-        rendition_keys.iter().filter(|k| self.wants(k)).cloned().collect()
+        rendition_keys
+            .iter()
+            .filter(|k| self.wants(k))
+            .cloned()
+            .collect()
     }
 }
 
 fn is_truthy(v: &str) -> bool {
-    ["true", "yes", "y", "on", "1", "all"].iter().any(|w| v.eq_ignore_ascii_case(w))
+    ["true", "yes", "y", "on", "1", "all"]
+        .iter()
+        .any(|w| v.eq_ignore_ascii_case(w))
 }
 
 fn is_falsey(v: &str) -> bool {
-    ["false", "no", "n", "off", "0", "none"].iter().any(|w| v.eq_ignore_ascii_case(w))
+    ["false", "no", "n", "off", "0", "none"]
+        .iter()
+        .any(|w| v.eq_ignore_ascii_case(w))
 }
 
 fn split_keys(raw: &str) -> Vec<String> {
-    raw.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
+    raw.split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
 }
 
 /// The lease an upload must hold while it is between "row exists" and "jobs
@@ -140,8 +162,7 @@ fn split_keys(raw: &str) -> Vec<String> {
 /// deferred) must leave the row immediately claimable, or the sweep would not pick
 /// it up until the lease expired.
 fn submission_lease(wanted: &[String], lease_seconds: u32) -> Option<chrono::DateTime<Utc>> {
-    (!wanted.is_empty())
-        .then(|| Utc::now() + ChronoDuration::seconds(lease_seconds.max(1) as i64))
+    (!wanted.is_empty()).then(|| Utc::now() + ChronoDuration::seconds(lease_seconds.max(1) as i64))
 }
 
 /// The S3 key a rendition lands at.
@@ -202,7 +223,10 @@ pub async fn process_video(
     let probe = match state.probe.probe(local_source_path).await {
         Ok(p) => Some(p),
         Err(e) => {
-            warn!("ffprobe failed for {:?}: {e:#} — playback will fall back on the extension", local_source_path);
+            warn!(
+                "ffprobe failed for {:?}: {e:#} — playback will fall back on the extension",
+                local_source_path
+            );
             None
         }
     };
@@ -213,7 +237,12 @@ pub async fn process_video(
         .unwrap_or(source_mime_type);
 
     let s3_path = format!("{}-{}{}", category_lc, id, source_extension);
-    info!("S3 upload start: {} → {} ({})", local_source_path.display(), s3_path, stored_mime);
+    info!(
+        "S3 upload start: {} → {} ({})",
+        local_source_path.display(),
+        s3_path,
+        stored_mime
+    );
     state
         .s3
         .save(local_source_path, &s3_path, stored_mime)
@@ -221,7 +250,10 @@ pub async fn process_video(
         .context("Failed to upload source to S3")?;
     info!("S3 upload done: {}", s3_path);
 
-    let rendition_keys = state.config.transcode.rendition_keys_for_category(&category_lc);
+    let rendition_keys = state
+        .config
+        .transcode
+        .rendition_keys_for_category(&category_lc);
     let wanted = selection.chosen(&rendition_keys);
 
     let mut record = VideoRecord {
@@ -468,7 +500,10 @@ pub async fn reconcile_job(
     let category = category_of(record);
 
     let existing = record.jobs.iter().find(|j| j.id == job_state.id).cloned();
-    let renditions = existing.as_ref().map(|j| j.renditions.clone()).unwrap_or_default();
+    let renditions = existing
+        .as_ref()
+        .map(|j| j.renditions.clone())
+        .unwrap_or_default();
 
     record.merge_job(TranscodeJob {
         id: job_state.id.clone(),
@@ -546,8 +581,8 @@ pub async fn ingest_from_url(
         .context("no sourceUrl to ingest from")?;
 
     let ext = {
-        let parsed = url::Url::parse(&src_url)
-            .unwrap_or_else(|_| url::Url::parse("http://x/").unwrap());
+        let parsed =
+            url::Url::parse(&src_url).unwrap_or_else(|_| url::Url::parse("http://x/").unwrap());
         extension_from_path(parsed.path())
     };
     let category = category_of(&record);
@@ -613,8 +648,15 @@ mod tests {
     #[test]
     fn the_original_survives_the_deferred_default() {
         let sel = RenditionSelection::parse(None, None, false);
-        assert_eq!(produced(&sel), ["original"], "deferred must not defer the original");
-        assert!(sel.chosen(&keys()).is_empty(), "but no renditions are submitted");
+        assert_eq!(
+            produced(&sel),
+            ["original"],
+            "deferred must not defer the original"
+        );
+        assert!(
+            sel.chosen(&keys()).is_empty(),
+            "but no renditions are submitted"
+        );
 
         assert_eq!(
             produced(&RenditionSelection::parse(None, None, true)),
@@ -663,7 +705,11 @@ mod tests {
         );
         // Named in both: deferring is the more specific instruction.
         assert_eq!(
-            produced(&RenditionSelection::parse(Some("proxy,hd"), Some("hd"), false)),
+            produced(&RenditionSelection::parse(
+                Some("proxy,hd"),
+                Some("hd"),
+                false
+            )),
             ["original", "proxy"]
         );
         // `defer` is the only way to skip the local remux, and it must not take the
@@ -676,7 +722,9 @@ mod tests {
     fn requested_keys_covers_both_params_for_validation() {
         let sel = RenditionSelection::parse(Some("proxy, bogus"), Some("nope"), false);
         assert_eq!(sel.requested_keys(), ["proxy", "bogus", "nope"]);
-        assert!(RenditionSelection::parse(Some("true"), None, false).requested_keys().is_empty());
+        assert!(RenditionSelection::parse(Some("true"), None, false)
+            .requested_keys()
+            .is_empty());
     }
 
     /// The key has to match what MediaConvert will actually write, because the
@@ -684,13 +732,19 @@ mod tests {
     #[test]
     fn the_output_key_matches_the_name_modifier_convention() {
         let id = Uuid::nil();
-        let mp4 = RenditionConfig { kind: "progressive".into(), ..Default::default() };
+        let mp4 = RenditionConfig {
+            kind: "progressive".into(),
+            ..Default::default()
+        };
         assert_eq!(
             output_key("clip", id, "proxy", &mp4),
             format!("clip-{id}-proxy.mp4")
         );
 
-        let hls = RenditionConfig { kind: "hls".into(), ..Default::default() };
+        let hls = RenditionConfig {
+            kind: "hls".into(),
+            ..Default::default()
+        };
         assert_eq!(
             output_key("clip", id, "hls", &hls),
             format!("clip-{id}-hls.m3u8")
@@ -703,7 +757,10 @@ mod tests {
     #[test]
     fn the_original_key_is_the_remux_destination() {
         let id = Uuid::nil();
-        assert_eq!(original_key("clip", id, ".mp4"), format!("clip-{id}-original.mp4"));
+        assert_eq!(
+            original_key("clip", id, ".mp4"),
+            format!("clip-{id}-original.mp4")
+        );
     }
 
     /// The declared multipart type is routinely `application/octet-stream`, and for a
