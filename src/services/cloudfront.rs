@@ -45,9 +45,13 @@ impl CloudfrontService {
                 debug!("CloudFront: loading private key from config text");
                 rebuild_pem(&key_text)
             } else if !cfg.private_key_file.is_empty() {
-                debug!("CloudFront: loading private key from file {}", cfg.private_key_file);
-                fs::read_to_string(&cfg.private_key_file)
-                    .with_context(|| format!("Failed to read CF key file: {}", cfg.private_key_file))?
+                debug!(
+                    "CloudFront: loading private key from file {}",
+                    cfg.private_key_file
+                );
+                fs::read_to_string(&cfg.private_key_file).with_context(|| {
+                    format!("Failed to read CF key file: {}", cfg.private_key_file)
+                })?
             } else {
                 bail!("CloudFront keypairId is set but no privateKey or privateKeyFile provided");
             };
@@ -191,7 +195,10 @@ mod tests {
     #[test]
     fn unsigned_urls_pass_through_and_the_trailing_slash_is_trimmed() {
         let cf = unsigned();
-        assert_eq!(cf.get_signed_url("clip-1.mp4").unwrap(), "https://cdn.example.com/clip-1.mp4");
+        assert_eq!(
+            cf.get_signed_url("clip-1.mp4").unwrap(),
+            "https://cdn.example.com/clip-1.mp4"
+        );
         assert!(!cf.is_signing());
         assert!(cf.get_signed_cookies("clip-1-hls").unwrap().is_none());
     }
