@@ -91,6 +91,14 @@ enough for a client to say something true while it waits.
 
 ## API
 
+**Authentication.** When `server.apiKey` is set, every `/api` route requires a
+matching `X-Api-Key` header (`401` otherwise), except the two a browser calls
+itself and cannot add a header to: `GET /api/video/:id/cookies/:rendition` (the
+HLS player's signed cookies) and `GET /api/video/r/:id/:rendition` (the redirect).
+`/healthcheck` and `/test` are open too. An empty `server.apiKey` (the default)
+leaves `/api` open and logs a warning at startup; deployed stacks set it as
+`server__apiKey=[SECRET]:/run/secrets/…`.
+
 ### `GET /healthcheck`
 `200 OK`, body `OK`.
 
@@ -249,7 +257,9 @@ All key names are **camelCase and case-sensitive**.
 
 | Key | Description |
 |---|---|
-| `videoMetadata.storage` | `"file"` (JSON on disk) or `"db"` (PostgreSQL). The sweep needs `db`. |
+| `server.apiKey` | Shared secret required in `X-Api-Key` on `/api` (except the cookie and `r/` routes). Empty = open, with a startup warning. |
+| `videoMetadata.storage` | `"db"` (PostgreSQL, the default) or `"file"` (JSON on disk, **dev only**: refused at startup unless `videoMetadata.allowLocalDisk` is `true`). The sweep needs `db`. |
+| `videoMetadata.allowLocalDisk` | Dev-only opt-in for `storage: "file"` (`scripts/local-env.sh` sets it). Never set it in a deployed config. |
 | `mediaconvert.roleArn` | The role MediaConvert assumes to read the input and write outputs. **Empty disables submission** — the service still starts and serves. |
 | `mediaconvert.queueArn` | Optional; the account's Default queue is used otherwise. |
 | `mediaconvert.priority` / `proxyPriority` | Queue priority, `-50..=50`, higher runs sooner. `proxyPriority` must exceed `priority` or splitting the job buys nothing. |

@@ -19,26 +19,32 @@ use crate::state::AppState;
 /// perfectly good upload over a field name is a poor trade.
 const UPLOAD_FIELDS: [&str; 2] = ["video", "file"];
 
-pub fn configure(cfg: &mut web::ServiceConfig) {
-    // The literal-prefixed and deeper routes come first, so the `{id}` and
-    // `{category}` wildcards cannot swallow them.
+/// The browser-facing routes, registered at their full paths outside the keyed
+/// `/api` scope (and before it): a browser cannot attach `X-Api-Key`.
+///
+/// * `GET /api/video/{id}/cookies/{rendition}` — the HLS player collects its
+///   CloudFront signed cookies here (the `cookiePath` the JSON hands out); the
+///   `Set-Cookie` only lands if the browser makes the call itself.
+/// * `GET /api/video/r/{id}/{rendition}` — a 302 meant for `<video src>`.
+pub fn configure_public(cfg: &mut web::ServiceConfig) {
+    // Same relative order as before the split: cookies, then r/.
     cfg.route(
-        "/api/video/{id}/transcode",
-        web::post().to(transcode_handler),
-    )
-    .route("/api/video/{category}/url", web::post().to(ingest_url))
-    .route("/api/video/{id}/status", web::get().to(get_status))
-    .route(
         "/api/video/{id}/cookies/{rendition}",
         web::get().to(get_cookies),
     )
-    .route("/api/video/r/{id}/{rendition}", web::get().to(get_redirect))
-    .route(
-        "/api/video/s/{id}/{rendition}",
-        web::get().to(get_signed_url),
-    )
-    .route("/api/video/{id}", web::get().to(get_video))
-    .route("/api/video/{category}", web::post().to(upload_video));
+    .route("/api/video/r/{id}/{rendition}", web::get().to(get_redirect));
+}
+
+/// The keyed routes, relative to the `/api` scope `main.rs` mounts them under.
+pub fn configure(cfg: &mut web::ServiceConfig) {
+    // The literal-prefixed and deeper routes come first, so the `{id}` and
+    // `{category}` wildcards cannot swallow them.
+    cfg.route("/video/{id}/transcode", web::post().to(transcode_handler))
+        .route("/video/{category}/url", web::post().to(ingest_url))
+        .route("/video/{id}/status", web::get().to(get_status))
+        .route("/video/s/{id}/{rendition}", web::get().to(get_signed_url))
+        .route("/video/{id}", web::get().to(get_video))
+        .route("/video/{category}", web::post().to(upload_video));
 }
 
 /// How long a client should wait before asking again about a pending video.

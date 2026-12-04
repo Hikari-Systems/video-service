@@ -14,6 +14,13 @@ use std::collections::HashMap;
 pub struct ServerConfig {
     #[serde(default = "default_port", deserialize_with = "deser_u16_or_str")]
     pub port: u16,
+    /// Shared secret expected in `X-Api-Key` on every `/api` route except the
+    /// browser-facing redirect and HLS cookie routes. Empty (the committed default)
+    /// lets everything through with a warning, which is fine for `docker compose up`
+    /// and never for a deployed stack, where it arrives as
+    /// `server__apiKey=[SECRET]:/run/secrets/…`.
+    #[serde(default, rename = "apiKey")]
+    pub api_key: String,
 }
 
 fn default_port() -> u16 {
@@ -34,15 +41,57 @@ fn default_log_level() -> String {
 pub struct VideoMetadataConfig {
     #[serde(rename = "parentPath", default = "default_metadata_path")]
     pub parent_path: String,
+    /// `"db"` (Postgres, the only production backend) or `"file"` (JSON files
+    /// under `parentPath`, a local-development convenience that is refused unless
+    /// `allowLocalDisk` is also set). See [`Self::resolve_storage`].
     #[serde(default = "default_storage")]
     pub storage: String,
+    /// Dev-only opt-in for `storage: "file"`. Off by default, so a deployed config
+    /// that selects local-disk metadata refuses to start instead of silently keeping
+    /// state on the container's disk (lost on every roll, split across replicas).
+    #[serde(
+        rename = "allowLocalDisk",
+        default,
+        deserialize_with = "deser_opt_bool_or_str"
+    )]
+    pub allow_local_disk: Option<bool>,
+}
+
+/// Where video metadata lives, once the config has been checked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MetadataStorage {
+    /// PostgreSQL. The production backend.
+    Db,
+    /// JSON files on the local disk. Local development only.
+    DevLocalDisk,
+}
+
+impl VideoMetadataConfig {
+    /// Validate `storage` against the `allowLocalDisk` gate. `"file"` without the
+    /// gate, and any unknown value, are startup errors: falling back to local disk
+    /// on a typo is exactly the silent failure this exists to prevent.
+    pub fn resolve_storage(&self) -> Result<MetadataStorage> {
+        match self.storage.trim() {
+            "db" => Ok(MetadataStorage::Db),
+            "file" if self.allow_local_disk.unwrap_or(false) => Ok(MetadataStorage::DevLocalDisk),
+            "file" => anyhow::bail!(
+                "videoMetadata.storage is \"file\" (metadata on the container's local disk), \
+                 which is for local development only; set it to \"db\", or set \
+                 videoMetadata.allowLocalDisk=true if this really is a dev machine"
+            ),
+            other => anyhow::bail!(
+                "videoMetadata.storage must be \"db\" (or \"file\" with \
+                 videoMetadata.allowLocalDisk=true for local development), got {other:?}"
+            ),
+        }
+    }
 }
 
 fn default_metadata_path() -> String {
     "/metadata".to_string()
 }
 fn default_storage() -> String {
-    "file".to_string()
+    "db".to_string()
 }
 
 /// The local ffmpeg/ffprobe pair.
@@ -560,6 +609,7 @@ impl Default for ServerConfig {
     fn default() -> Self {
         Self {
             port: default_port(),
+            api_key: String::new(),
         }
     }
 }
@@ -575,6 +625,7 @@ impl Default for VideoMetadataConfig {
         Self {
             parent_path: default_metadata_path(),
             storage: default_storage(),
+            allow_local_disk: None,
         }
     }
 }
@@ -728,5 +779,68 @@ mod tests {
                 bitrate: 3_000_000
             }]
         );
+    }
+
+    fn metadata(storage: &str, allow: Option<bool>) -> VideoMetadataConfig {
+        VideoMetadataConfig {
+            storage: storage.to_string(),
+            allow_local_disk: allow,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn db_storage_is_accepted() {
+        assert_eq!(
+            metadata("db", None).resolve_storage().unwrap(),
+            MetadataStorage::Db
+        );
+        assert_eq!(
+            metadata(" db ", Some(true)).resolve_storage().unwrap(),
+            MetadataStorage::Db
+        );
+    }
+
+    #[test]
+    fn file_storage_needs_the_dev_opt_in() {
+        assert!(metadata("file", None).resolve_storage().is_err());
+        assert!(metadata("file", Some(false)).resolve_storage().is_err());
+        assert_eq!(
+            metadata("file", Some(true)).resolve_storage().unwrap(),
+            MetadataStorage::DevLocalDisk
+        );
+    }
+
+    #[test]
+    fn unknown_storage_is_refused_rather_than_falling_back_to_disk() {
+        assert!(metadata("fiel", Some(true)).resolve_storage().is_err());
+        assert!(metadata("", None).resolve_storage().is_err());
+    }
+
+    #[test]
+    fn committed_config_is_production_safe() {
+        let root = hs_utils::config::load_layered_from("config.json", "/nonexistent").unwrap();
+        let cfg: AppConfig = serde_json::from_value(root).unwrap();
+        assert_eq!(
+            cfg.video_metadata.resolve_storage().unwrap(),
+            MetadataStorage::Db
+        );
+        assert_eq!(VideoMetadataConfig::default().storage, "db");
+    }
+
+    /// The deployed shape: `server__apiKey=[SECRET]:/run/secrets/…` must reach the
+    /// config as the file's contents, not the literal indirection (secrets are
+    /// resolved after the `__` env overrides are applied).
+    #[test]
+    fn env_override_holding_a_secret_indirection_resolves() {
+        let dir = tempfile::tempdir().unwrap();
+        let secret = dir.path().join("video-service-api-key");
+        std::fs::write(&secret, "s3cr3t-key\n").unwrap();
+        // A variable no other test reads, so setting it cannot leak into them.
+        std::env::set_var("server__apiKey", format!("[SECRET]:{}", secret.display()));
+        let root = hs_utils::config::load_layered_from("config.json", "/nonexistent");
+        std::env::remove_var("server__apiKey");
+        let cfg: AppConfig = serde_json::from_value(root.unwrap()).unwrap();
+        assert_eq!(cfg.server.api_key.trim(), "s3cr3t-key");
     }
 }

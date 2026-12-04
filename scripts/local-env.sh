@@ -19,7 +19,10 @@ export server__port=3000
 # Metadata on disk rather than Postgres — no second container needed. Note the
 # sweep does nothing on this backend (it cannot claim exclusively); set
 # videoMetadata__storage=db if you want to watch it run.
+# Dev only: the service refuses storage=file unless allowLocalDisk opts in, so a
+# deployed config can never select it by accident.
 export videoMetadata__storage=file
+export videoMetadata__allowLocalDisk=true
 export videoMetadata__parentPath="${PWD}/.local/metadata"
 mkdir -p "${videoMetadata__parentPath}"
 

@@ -1,3 +1,12 @@
+//! DEV ONLY: video metadata as JSON files on the local disk.
+//!
+//! Selected by `videoMetadata.storage: "file"`, which the service refuses at
+//! startup unless `videoMetadata.allowLocalDisk` is also true
+//! (`VideoMetadataConfig::resolve_storage`). State on a container's disk is lost
+//! on every roll and split across replicas, so deployed configs use `"db"`.
+//! The architecture tests confine local-disk writes to this module and its
+//! construction to `main.rs`.
+
 use anyhow::{Context, Result};
 use async_trait::async_trait;
 use std::path::PathBuf;

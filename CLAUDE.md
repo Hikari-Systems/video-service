@@ -8,7 +8,10 @@ Guidance for AI assistants working on this codebase.
 
 Accepts video uploads, stores them in S3, transcodes them to multiple renditions via
 **AWS Elemental MediaConvert**, and serves signed CloudFront URLs (and, for HLS,
-signed cookies) for delivery. Metadata lives in PostgreSQL or on the filesystem.
+signed cookies) for delivery. Metadata lives in PostgreSQL; a dev-only JSON-file backend exists for local runs
+(refused unless `videoMetadata.allowLocalDisk` is true). `/api` is guarded by
+`X-Api-Key` (`server.apiKey`; empty = open with a warning) except the two
+browser-facing routes, the HLS cookie route and the `r/` redirect.
 
 It is deliberately built to the same shape as `image-service-rs`: same config
 layering, same `AppState`/backend split, same route conventions, same Docker and CI
@@ -31,7 +34,7 @@ src/
   models/
     video.rs               — VideoRecord, Rendition, SourceProbe, TranscodeJob, VideoBackend trait
     video_db.rs            — PostgreSQL backend; both exclusive claim queries
-    video_file.rs          — filesystem backend; deliberately cannot claim
+    video_file.rs          — DEV-ONLY local-disk backend (allowLocalDisk); deliberately cannot claim
   services/
     s3.rs                  — S3Service: single-shot under 64 MiB, multipart above
     cloudfront.rs          — signed URLs (canned) and signed cookies (custom policy)
@@ -299,14 +302,23 @@ Dockerfile runs it, so a violation fails the image build. It enforces:
   the OTel guard is flushed under a deadline by `flush_otel`. No `println!`
   outside `main.rs`. No file-logging crates. Filesystem: writes only in the
   MEDIA scratch files (per-request temp files: `routes/video.rs`,
-  `helpers/transcode.rs`, `services/{downloader,ffmpeg}.rs`) and the legacy file
+  `helpers/transcode.rs`, `services/{downloader,ffmpeg}.rs`) and the dev-only local-disk
   metadata backend; reads additionally in `config.rs`, `services/s3.rs` (uploads
   a scratch file), `services/ffprobe.rs` (MP4 box headers) and
   `services/cloudfront.rs` (`privateKeyFile`).
-- **Exception (HIK-757 follow-up):** `models/video_file.rs`, the
-  `videoMetadata.storage: "file"` backend, keeps metadata as JSON files on a
-  volume (stateful, factor VI). Kept because the option is part of the drop-in
-  contract; production runs `storage: "db"`.
+- **Dev-only local disk (HIK-770):** `models/video_file.rs`, the
+  `videoMetadata.storage: "file"` backend, is the one module allowed to keep
+  metadata on local disk. `VideoMetadataConfig::resolve_storage` refuses it at
+  startup unless `videoMetadata.allowLocalDisk` is true (unknown values are
+  refused too, never a fallback to disk), the default storage is `"db"`, and
+  `dev_local_disk_backend_wired_only_by_root` keeps its construction in
+  `main.rs`. ffmpeg/upload temp files are not storage: they are the per-request
+  `SCRATCH` files (OS temp dir, removed after use).
+- **API key (HIK-760):** `main.rs::configure_app` mounts `routes::configure`
+  under `web::scope("/api").wrap(hs_utils::middleware::ApiKey(..))`; route paths
+  inside it are relative (`/video/{id}`). `routes::configure_public` holds the
+  routes registered at full path before that scope, outside the key check:
+  `GET /api/video/{id}/cookies/{rendition}` and `GET /api/video/r/{id}/{rendition}`.
 - **Observability contract:** `hs_utils::otel::init` at startup; every request
   is a server span (`.wrap(hs_utils::otel::actix_trace())`); outbound fetches
   use `.send_traced_opaque()`; every AWS SDK `.send()` is

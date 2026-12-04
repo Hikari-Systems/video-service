@@ -5,7 +5,7 @@ use tracing::error;
 use crate::state::AppState;
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
-    cfg.route("/api/category/list", web::get().to(list_categories));
+    cfg.route("/category/list", web::get().to(list_categories));
 }
 
 #[derive(Serialize)]
