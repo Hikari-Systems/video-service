@@ -8,12 +8,14 @@ name = "video-service"
 path = "src/main.rs"
 
 [dependencies]
-actix-web        = "4"
+# No `cookies` (GHSA-8wcq-xq25-7fhm) and no `http2`: hs_utils::server binds plain HTTP/1.1, and
+# `http2` only pulls h2 0.3 (RUSTSEC-2026-0258).
+actix-web        = { version = "4", default-features = false, features = ["macros", "compress-brotli", "compress-gzip", "compress-zstd", "unicode", "compat"] }
 actix-multipart  = "0.7"
 tokio            = { version = "1", features = ["full"] }
 serde            = { version = "1", features = ["derive"] }
 serde_json       = "1"
-sqlx             = { version = "0.8", features = ["postgres", "runtime-tokio-rustls", "uuid", "chrono", "json", "migrate"] }
+sqlx             = { version = "0.9", features = ["postgres", "runtime-tokio", "tls-rustls-ring-webpki", "uuid", "chrono", "json", "migrate"] }
 uuid             = { version = "1", features = ["v4", "serde"] }
 chrono           = { version = "0.4", features = ["serde"] }
 reqwest          = { version = "0.12", default-features = false, features = ["stream", "rustls-tls", "charset", "http2"] }
@@ -21,9 +23,10 @@ aws-config       = { version = "1", features = ["behavior-version-latest"] }
 aws-sdk-s3       = { version = "1", default-features = false, features = ["sigv4a", "http-1x", "default-https-client", "rt-tokio"] }
 aws-sdk-mediaconvert = { version = "1", default-features = false, features = ["default-https-client", "rt-tokio"] }
 aws-credential-types = "1"
-rsa              = { version = "0.9", features = ["pem", "sha1"] }
-sha1             = "0.10"
-signature        = "2"
+# rsa 0.10 (GHSA-c38w-74pg-36hr). PEM decoding is in its default `encoding` feature; `signature`
+# is re-exported as `rsa::signature`.
+rsa              = { version = "0.10", features = ["pkcs1v15"] }
+sha1             = { version = "0.11", features = ["oid"] }
 base64           = "0.22"
 rand             = "0.8"
 tempfile         = "3"
@@ -33,7 +36,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 futures-util     = "0.3"
 bytes            = "1"
 anyhow           = "1"
-hs-utils         = { git = "https://github.com/Hikari-Systems/hs-utils-rs", tag = "v0.40.2", features = ["db", "web", "otel-actix", "http-client"] }
+hs-utils         = { git = "https://github.com/Hikari-Systems/hs-utils-rs", tag = "v0.45.0", features = ["db", "web", "otel-actix", "http-client"] }
 thiserror        = "1"
 async-trait      = "0.1"
 mime             = "0.3"

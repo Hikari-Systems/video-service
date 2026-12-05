@@ -128,7 +128,7 @@ impl VideoBackend for DbBackend {
             COLUMNS = COLUMNS
         );
 
-        let rows = sqlx::query_as::<_, VideoRow>(&sql)
+        let rows = sqlx::query_as::<_, VideoRow>(sqlx::AssertSqlSafe(sql))
             .bind(lease_seconds as f64)
             .bind(&cats)
             .bind(&counts)
@@ -169,7 +169,7 @@ impl VideoBackend for DbBackend {
             COLUMNS = COLUMNS
         );
 
-        let rows = sqlx::query_as::<_, VideoRow>(&sql)
+        let rows = sqlx::query_as::<_, VideoRow>(sqlx::AssertSqlSafe(sql))
             .bind(lease_seconds as f64)
             .bind(limit)
             .fetch_all(&self.pool)
@@ -201,7 +201,7 @@ impl VideoBackend for DbBackend {
             "#
         );
 
-        let row = sqlx::query_as::<_, VideoRow>(&sql)
+        let row = sqlx::query_as::<_, VideoRow>(sqlx::AssertSqlSafe(sql))
             .bind(id)
             .bind(payload)
             .bind(clear_lease)
@@ -228,7 +228,7 @@ impl VideoBackend for DbBackend {
         let uuid: Uuid = id.parse().context("Invalid UUID format")?;
         let sql = format!("SELECT {COLUMNS} FROM video WHERE id = $1");
 
-        let row = sqlx::query_as::<_, VideoRow>(&sql)
+        let row = sqlx::query_as::<_, VideoRow>(sqlx::AssertSqlSafe(sql))
             .bind(uuid)
             .fetch_optional(&self.pool)
             .await
@@ -276,7 +276,7 @@ impl VideoBackend for DbBackend {
             "#
         );
 
-        let row = sqlx::query_as::<_, VideoRow>(&sql)
+        let row = sqlx::query_as::<_, VideoRow>(sqlx::AssertSqlSafe(sql))
             .bind(id)
             .bind(&video.category)
             .bind(&video.source_url)

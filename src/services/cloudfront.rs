@@ -5,7 +5,7 @@ use rsa::pkcs1v15::SigningKey;
 use rsa::pkcs8::DecodePrivateKey;
 use rsa::signature::SignatureEncoding;
 use rsa::signature::Signer;
-use rsa::RsaPrivateKey;
+use rsa::PrivateKey;
 use sha1::Sha1;
 use std::fs;
 use tracing::debug;
@@ -19,7 +19,7 @@ pub struct CloudfrontService {
     expiry_seconds: i64,
     cookie_domain: String,
     /// Pre-loaded private key, or None if signing is disabled.
-    signing_key: Option<(String, RsaPrivateKey)>,
+    signing_key: Option<(String, PrivateKey)>,
 }
 
 /// The three cookies CloudFront looks for on a custom-policy request.
@@ -55,10 +55,10 @@ impl CloudfrontService {
             } else {
                 bail!("CloudFront keypairId is set but no privateKey or privateKeyFile provided");
             };
-            let private_key = RsaPrivateKey::from_pkcs8_pem(&pem)
+            let private_key = PrivateKey::from_pkcs8_pem(&pem)
                 .or_else(|_| {
                     use rsa::pkcs1::DecodeRsaPrivateKey;
-                    RsaPrivateKey::from_pkcs1_pem(&pem)
+                    PrivateKey::from_pkcs1_pem(&pem)
                 })
                 .context("Failed to parse CloudFront private key")?;
             Some((cfg.keypair_id.clone(), private_key))
@@ -136,7 +136,7 @@ impl CloudfrontService {
 
 /// RSA-SHA1 PKCS#1 v1.5, which is what CloudFront requires. RSA-PSS or SHA-256 will
 /// not verify. PKCS1v15 is deterministic, so no RNG is needed.
-fn sign(private_key: &RsaPrivateKey, message: &[u8]) -> Vec<u8> {
+fn sign(private_key: &PrivateKey, message: &[u8]) -> Vec<u8> {
     let signing_key: SigningKey<Sha1> = SigningKey::new(private_key.clone());
     Signer::sign(&signing_key, message).to_bytes().to_vec()
 }
@@ -215,5 +215,57 @@ mod tests {
         let policy = custom_policy("https://cdn.example.com/clip-1-hls*", 42);
         assert!(policy.contains(r#""Resource":"https://cdn.example.com/clip-1-hls*""#));
         assert!(policy.contains(r#""AWS:EpochTime":42"#));
+    }
+
+    /// A throwaway 2048-bit RSA key made for this test only (it signs nothing real). It is the
+    /// body of a PKCS#8 PEM, the form the `privateKey` config value takes, with no PEM armour.
+    const TEST_KEY_PKCS8_B64: &str = concat!(
+        "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCvU2SzxMxCeIbkupqnDmHyGJui",
+        "fhDoF3NBjmL8OzJ7br/NAQ3KPb/9SK6iPq0XDtHGcA3FoitlTLaRhzUYR4VA14IttLsqJ2adEDff",
+        "MWUPx7tKzg933T9AiXxxqdzZb750bh1V073i25LTPAHKiaHwJeu7OUst/DE6skzbP6u/GXF6vKKf",
+        "g4SbcBYGfeH2g65wpot7ZKZ35c2BQl9WMvdneChTPIE3h/ZxySJ2oizp5T85DAoXuxTXHOLYDrrv",
+        "VwebT/MxGW0GicdB95dsf2iFZ29dwxUkV/1YFL28s/LpM1L3uJ1OE6JuCKjd7MM/3XF4vdDojJ9M",
+        "heJBPLIDJJhdAgMBAAECggEAJdlW8AgYIHFsjYxLPq04L89oKdgVRkVpuElIzTLqXwM1nMgRdguG",
+        "muNJ7/Sf4U5tsu0VzAiKXcAF2bzalXc7KRhdHgjaLut6l4Wcyi4bpyBzKl75r+KvePs1RkRpTPd2",
+        "oiPzaUfgwkyskbVunY7Aytsk3LItrKu45PcA6IQCS6qSaJN7Pis0NLnHwhZS3fdFS7DT4vf9ryOI",
+        "wbmdRJ1MrpqVQ4vXu+b9u2lgA9M8ydZ2TcIkfdhoOKe977+g7aes1WBiCczmRODEO06NJ3Hjys1o",
+        "Ez/D/IHI7X6WSjkdCsPaf4iuPfp+alpgp26bBT7FjvEWc7/Cn5IMHy7CZZQz8QKBgQDtXpzyMSay",
+        "vT+6uByzpCn6GcdytikGVRqJbXrwTlgqq7Jxl88uTGUQ0E9QDQW8iaSfqpCLLlRE07ZbWoyrBJAa",
+        "lbLbCkOt/TvCqlZLkbqxNyST/A4q/RHM+IOWmh6HbkSf6VAnqreXOJC7r3wRsFuvnJvZ7seP0ZF6",
+        "VkwASNmAAwKBgQC9FieU5dBdMkGAXa+fAjCI7nbhZ7kd3yvR16mh3zROucJQfwtD3lk5HHY2okvf",
+        "GC2DU0T0YYhJOgvdjn0OTTMobM1hgNHWKkEK0MITOBSihVGkb2OTcKIVLB1/RsiIJNvuRbgwCPbs",
+        "y349xwadqM5/0gY4BzEmXR956uNZIZoIHwKBgGPCKqWiwIfH/3uimvVonfetU+RC6FTv+Voed9d8",
+        "pZMxW6pfycPEeYkqctrKzklhc51i2qKT0vimHXKhSJMrNMDnfyaNVspNrgru+ZuC4HpQGYBUI0Qv",
+        "3YZOP0dQ+FmknxSxwm0ZU1UrgbBPXQ42FyJj6CAcOSSZR9GpaQGJnFcvAoGAFwDr/dRbngrwJxK+",
+        "u+SDTRVdxxxcTAMLjLLlAzlpXq6AslRSZYZWanlI9GqYOmLxnolx2R1IfEggi2q7UhMYRzG9ZsBK",
+        "RvjLAurUwYvQDtmTTiLzBUvtnA/K4uIUoWOCkiFPQCDHEZXMHO3qoyGXRbuiYAyX8SfhHW7zC7Pn",
+        "zlcCgYEAs1Z1qWWWI4f9+0V67BqHncrs1JjyiMyPfQ45RqaKkauugvCXrz4PdcxWBXYfBP3ICiZk",
+        "DDSLQ4JTriASIsZus+C/EPeLSIzJxNcyeQJqKYUMke0i8rxArrNhIG6sYQKQbL3wJJjcV82KUaQh",
+        "+IIU56zK3wGNChXFFhPrXj8b+OQ=",
+    );
+
+    /// `openssl dgst -sha1 -sign key.pem policy.json | base64 -w0 | tr '+/=' '-~_'`, where
+    /// policy.json is `canned_policy("https://cdn.example.com/images/abc/thumb.jpg",
+    /// 1767225600)`. PKCS#1 v1.5 is deterministic, so any correct RSA-SHA1 signer must
+    /// produce exactly these bytes.
+    const EXPECTED_SIGNATURE: &str = "HaKOJ1XMpzQxRpJChkYS9da3eCubMZf4k1ECifdAhT0I077aAT04dCtwAuM2J0nxNqpOXjyyH9S37YJO5MCQSEoktQOX9Ty4T~07jwpzHdulv6lRh1L02aW~-V2o3cB91JNc-dJg-R64acbOYATK~ZCYdW~8kdib4akQJXDjbcynI0E-MHBScULpGt-ylLgUIwm8qV2RTRCySSAbvPUWxB8nlCKVffviZgPknYiIdZzeRwOEn3P6-7z10~-l8sH7UuNrcLZ9tsaNbtIbU5Fqtw9Oh-FT~vYDq77gNfaL9dgY2xFy0gsGa~2RiInt0ofHfe-pXKoyFGihAoorYFhXNA__";
+
+    #[test]
+    fn signs_rsa_sha1_pkcs1v15_byte_identically_to_openssl() {
+        let cf = CloudfrontService::new(&CloudfrontConfig {
+            url: "https://cdn.example.com".into(),
+            keypair_id: "K2TESTKEYPAIR".into(),
+            private_key: TEST_KEY_PKCS8_B64.into(),
+            ..Default::default()
+        })
+        .expect("test key parses");
+        assert!(cf.is_signing());
+        let (_, key) = cf.signing_key.as_ref().unwrap();
+        let policy = canned_policy(
+            "https://cdn.example.com/images/abc/thumb.jpg",
+            1_767_225_600,
+        );
+        let signature = cf_base64(BASE64.encode(sign(key, policy.as_bytes())));
+        assert_eq!(signature, EXPECTED_SIGNATURE);
     }
 }

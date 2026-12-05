@@ -1,5 +1,5 @@
 use actix_multipart::Multipart;
-use actix_web::cookie::{Cookie, SameSite};
+use actix_web::http::header;
 use actix_web::{web, HttpResponse};
 use futures_util::StreamExt;
 use std::io::Write;
@@ -219,16 +219,10 @@ async fn get_cookies(
                 ("CloudFront-Signature", &c.signature),
                 ("CloudFront-Key-Pair-Id", &c.key_pair_id),
             ] {
-                let mut cookie = Cookie::build(name, value.clone())
-                    .path(c.path.clone())
-                    .secure(true)
-                    .http_only(true)
-                    .same_site(SameSite::None)
-                    .finish();
-                if let Some(domain) = &c.domain {
-                    cookie.set_domain(domain.clone());
-                }
-                res.cookie(cookie);
+                res.append_header((
+                    header::SET_COOKIE,
+                    playback_set_cookie(name, value, &c.path, c.domain.as_deref()),
+                ));
             }
             res.json(serde_json::json!({
                 "signed": true,
@@ -238,6 +232,23 @@ async fn get_cookies(
             }))
         }
     }
+}
+
+/// The `Set-Cookie` value for one CloudFront playback cookie: `HttpOnly`, `SameSite=None`,
+/// `Secure`, scoped to `path` and, when one is configured, `domain`.
+///
+/// Written out by hand rather than with actix-web's `cookie` API, which needs actix's
+/// `cookies` feature and so `cookie` 0.16 (GHSA-8wcq-xq25-7fhm). The attribute order and
+/// spelling are exactly what `cookie` 0.16's `Display` produced, and the value is not
+/// percent-encoded, as it was not before: CloudFront's base64 alphabet and the key pair id
+/// are all cookie-safe characters.
+fn playback_set_cookie(name: &str, value: &str, path: &str, domain: Option<&str>) -> String {
+    let mut cookie = format!("{name}={value}; HttpOnly; SameSite=None; Secure; Path={path}");
+    if let Some(domain) = domain {
+        cookie.push_str("; Domain=");
+        cookie.push_str(domain);
+    }
+    cookie
 }
 
 enum Resolution {
@@ -584,5 +595,26 @@ async fn upload_video(
             error!("Error processing uploaded video: {}", e);
             HttpResponse::InternalServerError().finish()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn playback_cookie_is_host_only_without_a_domain() {
+        assert_eq!(
+            playback_set_cookie("CloudFront-Policy", "eyJTdGF0~ZW1lbnQi_", "/clip-1-hls", None),
+            "CloudFront-Policy=eyJTdGF0~ZW1lbnQi_; HttpOnly; SameSite=None; Secure; Path=/clip-1-hls"
+        );
+    }
+
+    #[test]
+    fn playback_cookie_carries_the_configured_domain() {
+        assert_eq!(
+            playback_set_cookie("CloudFront-Key-Pair-Id", "K2TESTKEYPAIR", "/clip-1-hls", Some(".example.com")),
+            "CloudFront-Key-Pair-Id=K2TESTKEYPAIR; HttpOnly; SameSite=None; Secure; Path=/clip-1-hls; Domain=.example.com"
+        );
     }
 }
