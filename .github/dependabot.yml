@@ -4,6 +4,13 @@ updates:
     directory: '/'
     schedule:
       interval: 'weekly'
+    # Wait 3 days before taking a new release, except hs-utils: the fleet
+    # adopts its tags within a day or two, and inside the window Dependabot
+    # tries to move the git tag back to an older one and the job fails.
+    cooldown:
+      default-days: 3
+      exclude:
+        - 'hs-utils'
     # One weekly PR for every semver-compatible bump; majors still come
     # one PR per crate so a breaking change gets its own review.
     groups:
