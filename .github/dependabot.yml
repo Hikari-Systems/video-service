@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: 'cargo'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    # One weekly PR for every semver-compatible bump; majors still come
+    # one PR per crate so a breaking change gets its own review.
+    groups:
+      cargo-minor-and-patch:
+        update-types:
+          - 'minor'
+          - 'patch'
