@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use hs_utils::config::{
-    deser_i64_or_str, deser_opt_bool_or_str, deser_opt_i32_or_str, deser_u16_or_str,
+    deser_i64_or_str, deser_opt_bool_or_str, deser_opt_i32_or_str,
     deser_u32_or_str, load_layered_value,
 };
 pub use hs_utils::db::DbConfig;
@@ -8,34 +8,9 @@ use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;
 
+pub use hs_utils::config::{ServerConfig, LogConfig};
+
 // ── Structs mirror config.json exactly; every key is camelCase ───────────────
-
-#[derive(Debug, Deserialize, Clone)]
-pub struct ServerConfig {
-    #[serde(default = "default_port", deserialize_with = "deser_u16_or_str")]
-    pub port: u16,
-    /// Shared secret expected in `X-Api-Key` on every `/api` route except the
-    /// browser-facing redirect and HLS cookie routes. Empty (the committed default)
-    /// lets everything through with a warning, which is fine for `docker compose up`
-    /// and never for a deployed stack, where it arrives as
-    /// `server__apiKey=[SECRET]:/run/secrets/…`.
-    #[serde(default, rename = "apiKey")]
-    pub api_key: String,
-}
-
-fn default_port() -> u16 {
-    3000
-}
-
-#[derive(Debug, Deserialize, Clone)]
-pub struct LogConfig {
-    #[serde(default = "default_log_level")]
-    pub level: String,
-}
-
-fn default_log_level() -> String {
-    "info".to_string()
-}
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct VideoMetadataConfig {
@@ -605,21 +580,6 @@ pub struct AppConfig {
     pub otel: hs_utils::otel::OtelConfig,
 }
 
-impl Default for ServerConfig {
-    fn default() -> Self {
-        Self {
-            port: default_port(),
-            api_key: String::new(),
-        }
-    }
-}
-impl Default for LogConfig {
-    fn default() -> Self {
-        Self {
-            level: default_log_level(),
-        }
-    }
-}
 impl Default for VideoMetadataConfig {
     fn default() -> Self {
         Self {
