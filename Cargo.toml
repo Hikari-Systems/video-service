@@ -35,7 +35,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 futures-util     = "0.3"
 bytes            = "1"
 anyhow           = "1"
-hs-utils         = { git = "https://github.com/Hikari-Systems/hs-utils-rs", tag = "v0.45.0", features = ["db", "web", "otel-actix", "http-client"] }
+hs-utils         = { version = "0.47.1", features = ["db", "web", "otel-actix", "http-client"] }
 thiserror        = "2"
 async-trait      = "0.1"
 mime             = "0.3"
