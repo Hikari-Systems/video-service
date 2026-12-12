@@ -11,7 +11,7 @@ path = "src/main.rs"
 # No `cookies` (GHSA-8wcq-xq25-7fhm) and no `http2`: hs_utils::server binds plain HTTP/1.1, and
 # `http2` only pulls h2 0.3 (RUSTSEC-2026-0258).
 actix-web        = { version = "4", default-features = false, features = ["macros", "compress-brotli", "compress-gzip", "compress-zstd", "unicode", "compat"] }
-actix-multipart  = "0.7"
+actix-multipart  = "0.8"
 tokio            = { version = "1", features = ["full"] }
 serde            = { version = "1", features = ["derive"] }
 serde_json       = "1"
