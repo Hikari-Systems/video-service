@@ -281,9 +281,9 @@ dependencies = [
 
 [[package]]
 name = "archunit"
-version = "0.0.4"
+version = "0.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6fd2c6d185b7d633a49f653487f0de766ee2e57af9d4f57339d545764f8675ab"
+checksum = "2bdfaf085481270bbaf3b09ae6014e7e1bd7e7489f4b92ff1607b3ef361c21cc"
 dependencies = [
  "cargo_metadata",
  "proc-macro2",
